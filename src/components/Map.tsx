@@ -17,44 +17,111 @@ L.Icon.Default.mergeOptions({
   shadowUrl: markerShadow,
 })
 
+// Selectable overlays. Each is fetched at runtime from public/data so the
+// datasets stay out of the JS bundle.
+type LayerKey = 'neighbourhoods' | 'wards' | 'census'
+
+const LAYERS: Record<LayerKey, { label: string; url: string; color: string }> =
+  {
+    neighbourhoods: {
+      label: 'Neighbourhoods',
+      url: '/data/neighbourhoods.geojson',
+      color: '#aa3bff',
+    },
+    wards: {
+      label: 'Wards',
+      url: '/data/city-wards.geojson',
+      color: '#0ea5a4',
+    },
+    census: {
+      label: 'Census tracts',
+      url: '/data/census-tracts.geojson',
+      color: '#f97316',
+    },
+  }
+
 function Map() {
-  // Default view: Toronto. Adjust to wherever you want to start.
-  const center: [number, number] = [43.6532, -79.3832]
+  // Default view: centroid of the Beaches-East York ward.
+  const center: [number, number] = [43.6713, -79.3019]
 
-  // Neighbourhoods are fetched at runtime from public/data so the dataset
-  // stays out of the JS bundle.
-  const [neighbourhoods, setNeighbourhoods] =
-    useState<FeatureCollection | null>(null)
+  const [selected, setSelected] = useState<LayerKey>('neighbourhoods')
+  const [data, setData] = useState<
+    Partial<Record<LayerKey, FeatureCollection>>
+  >({})
 
+  // Fetch a layer's geojson the first time it's selected, then cache it.
   useEffect(() => {
-    fetch('/data/neighbourhoods.geojson')
+    if (data[selected]) return
+    fetch(LAYERS[selected].url)
       .then((res) => res.json())
-      .then((data: FeatureCollection) => setNeighbourhoods(data))
-      .catch((err) => console.error('Failed to load neighbourhoods:', err))
-  }, [])
+      .then((geo: FeatureCollection) =>
+        setData((prev) => ({ ...prev, [selected]: geo })),
+      )
+      .catch((err) =>
+        console.error(`Failed to load ${LAYERS[selected].label}:`, err),
+      )
+  }, [selected, data])
+
+  const geojson = data[selected]
 
   return (
-    <MapContainer
-      center={center}
-      zoom={11}
-      scrollWheelZoom
-      style={{ height: '100%', width: '100%' }}
-    >
-      <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-      />
-      {neighbourhoods && (
-        <GeoJSON
-          data={neighbourhoods}
-          style={{ color: '#aa3bff', weight: 1, fillOpacity: 0.1 }}
-          onEachFeature={(feature, layer) => {
-            const name = feature.properties?.AREA_NAME
-            if (name) layer.bindPopup(name)
-          }}
+    <div style={{ height: '100%', width: '100%', position: 'relative' }}>
+      <label
+        style={{
+          position: 'absolute',
+          top: 12,
+          right: 12,
+          zIndex: 1000,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          padding: '8px 12px',
+          borderRadius: 6,
+          background: '#fff',
+          boxShadow: '0 1px 4px rgba(0, 0, 0, 0.3)',
+          font: "14px system-ui, 'Segoe UI', Roboto, sans-serif",
+        }}
+      >
+        Show:
+        <select
+          value={selected}
+          onChange={(e) => setSelected(e.target.value as LayerKey)}
+        >
+          {(Object.keys(LAYERS) as LayerKey[]).map((key) => (
+            <option key={key} value={key}>
+              {LAYERS[key].label}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <MapContainer
+        center={center}
+        zoom={12}
+        scrollWheelZoom
+        style={{ height: '100%', width: '100%' }}
+      >
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-      )}
-    </MapContainer>
+        {geojson && (
+          <GeoJSON
+            key={selected}
+            data={geojson}
+            style={{
+              color: LAYERS[selected].color,
+              weight: 1,
+              fillOpacity: 0.1,
+            }}
+            onEachFeature={(feature, layer) => {
+              const name = feature.properties?.AREA_NAME
+              if (name) layer.bindPopup(name)
+            }}
+          />
+        )}
+      </MapContainer>
+    </div>
   )
 }
 
