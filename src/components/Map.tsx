@@ -31,9 +31,14 @@ L.Icon.Default.mergeOptions({
   shadowUrl: markerShadow,
 })
 
+// All data lives under public/data, served at <base>data/ — import.meta.env.BASE_URL
+// is '/' in dev and '/bey-visualiser/' on GitHub Pages (always trailing-slashed),
+// so these runtime fetch() URLs resolve correctly under either.
+const DATA = `${import.meta.env.BASE_URL}data`
+
 // Census tracts carry the breakdown data (joined on CTUID == dataset GeoUID),
 // so the percentage choropleth is always drawn on this geometry.
-const CENSUS_TRACTS_URL = '/data/census-tracts.geojson'
+const CENSUS_TRACTS_URL = `${DATA}/census-tracts.geojson`
 // Voting sub-divisions carry the poll data (joined on AREA_LONG_CODE); the
 // overlay is picked in two steps — a ward, then a candidate within that ward
 // Poll overlays selectable from the "Election" picker. Each points at a
@@ -49,14 +54,14 @@ const POLL_SOURCES: PollSource[] = [
   {
     id: 'municipal-election-2026',
     label: 'Municipal 2026',
-    index: '/data/municipal-election-2026/poll_index.json',
-    subdivisions: '/data/municipal-election-2026/poll_subdivisions.geojson',
+    index: `${DATA}/municipal-election-2026/poll_index.json`,
+    subdivisions: `${DATA}/municipal-election-2026/poll_subdivisions.geojson`,
   },
   {
     id: 'by-election-2026',
     label: 'By-election 2026 — Beaches–East York',
-    index: '/data/byelection-2026/poll_index.json',
-    subdivisions: '/data/byelection-2026/poll_subdivisions.geojson',
+    index: `${DATA}/byelection-2026/poll_index.json`,
+    subdivisions: `${DATA}/byelection-2026/poll_subdivisions.geojson`,
   },
 ]
 
@@ -99,7 +104,7 @@ function Map() {
       .then((res) => res.json())
       .then(setTracts)
       .catch((err) => console.error('Failed to load census tracts:', err))
-    fetch('/data/breakdowns/index.json')
+    fetch(`${DATA}/breakdowns/index.json`)
       .then((res) => res.json())
       .then(setIndex)
       .catch((err) => console.error('Failed to load overlay index:', err))
@@ -139,7 +144,7 @@ function Map() {
       return
     }
     let cancelled = false
-    fetch(`/data/breakdowns/${slug}.json`)
+    fetch(`${DATA}/breakdowns/${slug}.json`)
       .then((res) => res.json())
       .then((ds: Dataset) => {
         if (cancelled) return
