@@ -31,3 +31,6 @@ __pycache__/
 
 # Claude Code local state
 .claude/
+
+# Raw source data (shapefiles etc.) — kept local, never served or committed
+data-sources/

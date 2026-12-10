@@ -1,0 +1,20 @@
+{
+  "election": "by-election-2026",
+  "district": 35007,
+  "wards": [
+    35007
+  ],
+  "wardCandidates": {
+    "35007": [
+      "Tanveer Shahnawaz",
+      "Shannon Devine",
+      "Jim Syrbos",
+      "Bruce Livesey",
+      "Michel Lachance",
+      "Cameron Thomas"
+    ]
+  },
+  "wardLabels": {
+    "35007": "Beaches–East York"
+  }
+}

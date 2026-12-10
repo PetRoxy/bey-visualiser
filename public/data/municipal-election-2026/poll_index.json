@@ -1,0 +1,271 @@
+{
+  "wards": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25
+  ],
+  "wardCandidates": {
+    "1": [
+      "Abbey Abraham",
+      "Adib Ala'a",
+      "Babar Saima",
+      "Brown Chloe",
+      "Crisanti Vincent",
+      "Hamilton Norman",
+      "Martino Joseph",
+      "Masri Nathen",
+      "Parmar Hard",
+      "Santos Kristian"
+    ],
+    "2": [
+      "Alexander Jennifer",
+      "Andrachuk Katie",
+      "Holyday Stephen"
+    ],
+    "3": [
+      "Andrei Mihaela",
+      "Internicola Anthony",
+      "Morley Amber",
+      "Opitz Ted"
+    ],
+    "4": [
+      "Corcoran Michael",
+      "Guerrera Nadia",
+      "King Debbie",
+      "McNally Diana Chan",
+      "Ogundipe Bridget",
+      "Pham Adam",
+      "Potega Andy",
+      "Raponi Vanessa",
+      "Weber Holly",
+      "Yuen Steve"
+    ],
+    "5": [
+      "Ali Sharmarke",
+      "Boateng Matthew",
+      "Di Giorgio Daniel",
+      "Farah Maryama",
+      "Mawel Ahmed",
+      "Nunziata Frances",
+      "Obasogie Nekpen",
+      "Padovani Chiara",
+      "Phillips Sileen"
+    ],
+    "6": [
+      "Artamonov Alexander",
+      "Irving Conroy",
+      "Pasternak James"
+    ],
+    "7": [
+      "Antwi Lorna",
+      "Coombs Amanda",
+      "Perruzza Anthony"
+    ],
+    "8": [
+      "Colle Mike",
+      "Grade Liz",
+      "Maiolo Domenico",
+      "McDonald Jason",
+      "Torrone Enzo",
+      "Trayes Daniel"
+    ],
+    "9": [
+      "Bravo Alejandra",
+      "Jansen Ashley",
+      "Martins Marco",
+      "Simon Neil"
+    ],
+    "10": [
+      "Cunningham Ian",
+      "Ding Xue",
+      "Ho\u00e0ng-Lefranc Andi",
+      "Kassir Bashar",
+      "Malik Ausma",
+      "Nash Paul",
+      "Neemuchwala Husain",
+      "Vashistha Aanchal"
+    ],
+    "11": [
+      "Courtis Keenan",
+      "Hawkes Terri",
+      "Layton Mike",
+      "Lemke Karina",
+      "Li Alice",
+      "Lieu Huy",
+      "Pileri Gian",
+      "Viret Paul",
+      "Yoon Diana"
+    ],
+    "12": [
+      "Cottrell David",
+      "Kalimbet Jenny",
+      "Kamal Ahmed",
+      "Matlow Josh",
+      "Murphy Bob",
+      "Nadimi Mina"
+    ],
+    "13": [
+      "Cadeau Joe",
+      "Cai Tom",
+      "Davis Victoria",
+      "Harris Morgan",
+      "Khogali Ali Walied",
+      "MacLeod Norman",
+      "Marshall Cleveland",
+      "Moise Chris",
+      "Stikuts Curran",
+      "Tate Daniel",
+      "Ward Nicki"
+    ],
+    "14": [
+      "Ahmad Maqsood",
+      "Chapelle Susan",
+      "Connor Michael",
+      "Corcoran Dennis",
+      "Dagenais Robb",
+      "De Marco Peter",
+      "Ehrhardt Sara",
+      "Fawcett George",
+      "Fragedakis Mary",
+      "Kladitis John",
+      "Mitchell Michael",
+      "Sa'd Caryma",
+      "Saxe Dianne",
+      "Stackhouse Devyn",
+      "Stevens Jason",
+      "Tetreault Christiane",
+      "Voutsinas Maria",
+      "Walcott Denise"
+    ],
+    "15": [
+      "Chernos Lin Rachel",
+      "Sharp Sheena",
+      "Tsang Denis"
+    ],
+    "16": [
+      "Burnside Jon",
+      "Erdemir Sinan",
+      "Moffat Didi",
+      "Moffatt Stacey"
+    ],
+    "17": [
+      "Adamson Jeffery",
+      "Carroll Shelley",
+      "Kavod Jethro Adir",
+      "Noor Mohamed Hassan Mubarak",
+      "Samathanam Roy",
+      "Xiao Hong",
+      "Zuniga Sabrina"
+    ],
+    "18": [
+      "Cheng Lily",
+      "Daneshvar Nicole",
+      "Magazzinich David",
+      "Shakeri Hamid",
+      "Yusifov Nathan",
+      "Zarezade Ardeshir"
+    ],
+    "19": [
+      "Ali Syeda Jaana",
+      "Dann James",
+      "Erskine-Smith Nate",
+      "Ibrahimi Fatima",
+      "Johnson Natalie",
+      "Morrison Kevin",
+      "Riedel Karsten",
+      "Shabani Mohammad",
+      "Smith Adam",
+      "Vieira Austin",
+      "Wahl Jeff",
+      "Wilkins Devin",
+      "Worden Jennie"
+    ],
+    "20": [
+      "Choudhury Laikul",
+      "Kaid Naser",
+      "Kandavel Parthi",
+      "Karokis Ariel-Rachel",
+      "Lisciandro Luigi",
+      "Nasrin Sharmina",
+      "Reza Mohammad Ali",
+      "Rupasinghe Kevin"
+    ],
+    "21": [
+      "Ahmed Taiba",
+      "Barahmand Bahareh",
+      "Evbagharu Patience",
+      "Ganesh Uthish",
+      "Kargiannakis Stella",
+      "Lalla Akina",
+      "Nisha Kumari",
+      "Reodica Willie",
+      "Shanmugaratnam Madura",
+      "Thompson Michael",
+      "Veerasingam Krissan"
+    ],
+    "22": [
+      "Azad Madhuri",
+      "Chan Bill",
+      "Ho Jackson",
+      "Khatchadourian Serge",
+      "Kotecha Rakhee",
+      "Lal Aaron",
+      "Lovell Dan",
+      "Mantas Nick",
+      "Morgan Donny",
+      "Vijayarajan Sindia"
+    ],
+    "23": [
+      "Chen Shaun",
+      "Dong Han",
+      "Javed Sajawal",
+      "Li Kevin",
+      "Myers Jamaal",
+      "Oleh John-Mark",
+      "Phen Ronald",
+      "Sathiyanantham Piravena"
+    ],
+    "24": [
+      "Ainslie Paul",
+      "Bazil Robert",
+      "Mulamalla Jithender",
+      "Ramasamy Nachi",
+      "Sivanandan Arun",
+      "Wu An"
+    ],
+    "25": [
+      "Allen Shawn",
+      "Casinathen Dharshan",
+      "Fernando Ashan",
+      "Kaneshapillai Somas",
+      "Lumley Jannette",
+      "Patel Zakir",
+      "Robinson Dianna",
+      "S'ree Jr Kannan",
+      "Shan Neethan",
+      "Stavrev Vane"
+    ]
+  }
+}
