@@ -24,6 +24,8 @@ import {
   categoryPercent,
   categoricalColor,
 } from '../overlay'
+import { regress, readout, scatterPoints } from '../regression'
+import type { DimMeta, PollRecord, RegressionResult } from '../regression'
 
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: markerIcon2x,
@@ -48,6 +50,10 @@ interface PollSource {
   label: string
   index: string
   subdivisions: string
+  // Poll-by-poll regression data (dimensions + candidate shares), used by the
+  // "Correlation" panel. Municipal carries a per-ward table; the by-election
+  // carries a single flat district table.
+  analysis: string
 }
 
 const POLL_SOURCES: PollSource[] = [
@@ -56,12 +62,14 @@ const POLL_SOURCES: PollSource[] = [
     label: 'Municipal 2026',
     index: `${DATA}/municipal-election-2026/poll_index.json`,
     subdivisions: `${DATA}/municipal-election-2026/poll_subdivisions.geojson`,
+    analysis: `${DATA}/municipal-election-2026/poll-analysis-municipal.json`,
   },
   {
     id: 'by-election-2026',
     label: 'By-election 2026 — Beaches–East York',
     index: `${DATA}/byelection-2026/poll_index.json`,
     subdivisions: `${DATA}/byelection-2026/poll_subdivisions.geojson`,
+    analysis: `${DATA}/byelection-2026/poll-analysis-35007.json`,
   },
 ]
 
@@ -74,6 +82,24 @@ interface PollIndex {
   // Optional friendly names; when present the ward picker shows the label
   // instead of "Ward N".
   wardLabels?: Record<string, string>
+}
+
+// Poll-by-poll regression table, fed by the "Correlation" panel. The by-election
+// is a single flat district table (district-wide candidates); the municipal
+// election carries one table per ward (per-ward candidates).
+interface PollAnalysis {
+  dimensions?: DimMeta[]
+  pending_dimensions?: string[]
+  // Flat district table (by-election): candidates are district-wide.
+  candidates?: string[]
+  polls?: PollRecord[]
+  // Per-ward tables (municipal): candidates are per-ward.
+  wards?: {
+    ward: number
+    name?: string
+    candidates?: string[]
+    polls?: PollRecord[]
+  }[]
 }
 
 function Map() {
@@ -98,6 +124,14 @@ function Map() {
   const [ward, setWard] = useState('') // '' = no poll overlay
   const [candidate, setCandidate] = useState('') // '' = colour by winner
 
+  // Correlation panel: the poll-analysis table for the current election plus the
+  // chosen census dimension. The ward and candidate come from the choropleth
+  // pickers above, so "Winner" mode (candidate === '') disables the regression —
+  // it needs a named candidate.
+  const [analysis, setAnalysis] = useState<PollAnalysis>()
+  const [regDimKey, setRegDimKey] = useState('')
+  const [regOpen, setRegOpen] = useState(true)
+
   // Geometry + list of available overlays, loaded once.
   useEffect(() => {
     fetch(CENSUS_TRACTS_URL)
@@ -118,6 +152,11 @@ function Map() {
     setWard('')
     setCandidate('')
     setPollData(undefined)
+    setAnalysis(undefined)
+    fetch(source.analysis)
+      .then((res) => res.json())
+      .then(setAnalysis)
+      .catch((err) => console.error('Failed to load poll analysis:', err))
     fetch(source.index)
       .then((res) => res.json())
       .then((idx: PollIndex) => {
@@ -195,6 +234,33 @@ function Map() {
     setCandidate('')
   }, [candidate, candidatesForWard])
 
+  // --- Correlation (ecological OLS) -----------------------------------------
+  // Census dimensions shipped with the analysis table, and the "pending" ones
+  // that arrive once the raw census breakdowns are loaded (shown but disabled).
+  const dims = useMemo<DimMeta[]>(() => analysis?.dimensions ?? [], [analysis])
+  const pendingDims = analysis?.pending_dimensions ?? []
+
+  // Keep the dimension picker on a real key as tables load / change.
+  useEffect(() => {
+    if (dims.length && !dims.some((d) => d.key === regDimKey)) {
+      setRegDimKey(dims[0].key)
+    }
+  }, [dims, regDimKey])
+
+  // The table to regress over: the flat district table (by-election) or the
+  // selected ward's table (municipal, where each ward is its own contest).
+  const regTable = useMemo(() => {
+    if (!analysis) return undefined
+    if (analysis.wards) return analysis.wards.find((w) => String(w.ward) === ward)
+    return analysis
+  }, [analysis, ward])
+
+  const selectedDim = dims.find((d) => d.key === regDimKey)
+  const reg = useMemo(() => {
+    if (!regTable || !candidate || !regDimKey) return null
+    return regress(regTable, regDimKey, candidate)
+  }, [regTable, candidate, regDimKey])
+
   const styleFeature = (feature?: Feature) => {
     const ctuid = feature?.properties?.CTUID as string | undefined
     const color = (ctuid && painted?.colors[ctuid]) || undefined
@@ -219,6 +285,101 @@ function Map() {
 
   return (
     <div style={{ height: '100%', width: '100%', position: 'relative' }}>
+      {analysis && (
+        <div style={corrPanelStyle}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+            }}
+          >
+            <strong>Correlation · census × candidate</strong>
+            <button
+              onClick={() => setRegOpen((o) => !o)}
+              style={toggleStyle}
+              aria-label={regOpen ? 'Collapse' : 'Expand'}
+            >
+              {regOpen ? '▾' : '▸'}
+            </button>
+          </div>
+
+          {regOpen && (
+            <>
+              <label style={rowStyle}>
+                Dimension:
+                <select
+                  value={regDimKey}
+                  onChange={(e) => setRegDimKey(e.target.value)}
+                  style={{ flex: 1, minWidth: 0 }}
+                >
+                  {dims.map((d) => (
+                    <option key={d.key} value={d.key}>
+                      {d.label}
+                      {d.quality === 'proxy' ? ' (proxy)' : ''}
+                    </option>
+                  ))}
+                  {pendingDims.length > 0 && (
+                    <optgroup label="Coming with census breakdowns">
+                      {pendingDims.map((label) => (
+                        <option key={label} value={label} disabled>
+                          {label}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                </select>
+              </label>
+
+              {selectedDim?.quality === 'proxy' && (
+                <div style={warnStyle}>
+                  {selectedDim.label} is a proxy dimension — the relationship is
+                  approximate until the real census breakdown is loaded.
+                </div>
+              )}
+
+              {!ward ? (
+                <div style={hintStyle}>
+                  Pick a ward and a candidate (above) to run a correlation.
+                </div>
+              ) : !candidate ? (
+                <div style={hintStyle}>
+                  Pick a candidate (not “Winner”) to run a correlation.
+                </div>
+              ) : !reg ? (
+                <div style={hintStyle}>
+                  Not enough polls to regress {candidate} in this contest.
+                </div>
+              ) : (
+                <>
+                  <CorrelationScatter
+                    reg={reg}
+                    xLabel={selectedDim?.label ?? regDimKey}
+                    yLabel={`${candidate} share`}
+                  />
+                  <div style={{ fontSize: 12 }}>
+                    <strong>
+                      r={reg.r >= 0 ? '+' : ''}
+                      {reg.r.toFixed(2)}
+                    </strong>{' '}
+                    · R²={reg.r2.toFixed(2)} · slope={reg.slope >= 0 ? '+' : ''}
+                    {reg.slope.toFixed(2)} · n={reg.n}
+                  </div>
+                  <div style={{ fontSize: 12, color: '#333' }}>
+                    {readout(reg, selectedDim?.label ?? regDimKey, candidate)}
+                  </div>
+                </>
+              )}
+
+              <div style={{ fontSize: 11, color: '#888' }}>
+                Poll-level (ecological) correlation, not individual behaviour.
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
       <div style={panelStyle}>
         <label style={rowStyle}>
           Dataset:
@@ -541,6 +702,109 @@ function Legend({ painted }: { painted: Painted }) {
   )
 }
 
+// Inline scatter of candidate share (Y) vs a census dimension (X) across polls,
+// with the OLS fitted line. Geometry comes from scatterPoints(); this is just
+// the SVG rendering — no charting dependency.
+function CorrelationScatter({
+  reg,
+  xLabel,
+  yLabel,
+}: {
+  reg: RegressionResult
+  xLabel: string
+  yLabel: string
+}) {
+  const lay = scatterPoints(reg, 240, 190)
+  return (
+    <svg
+      width={lay.w}
+      height={lay.h}
+      style={{
+        background: '#fafafa',
+        border: '1px solid #e2e2e2',
+        borderRadius: 4,
+      }}
+    >
+      {lay.yTicks.map((t, i) => (
+        <g key={`y${i}`}>
+          <line
+            x1={lay.pad}
+            y1={t.y}
+            x2={lay.w - lay.pad}
+            y2={t.y}
+            stroke="#eee"
+          />
+          <text
+            x={lay.pad - 4}
+            y={t.y + 3}
+            fontSize={8}
+            textAnchor="end"
+            fill="#999"
+          >
+            {t.label}
+          </text>
+        </g>
+      ))}
+      {lay.xTicks.map((t, i) => (
+        <text
+          key={`x${i}`}
+          x={t.x}
+          y={lay.h - lay.pad + 10}
+          fontSize={8}
+          textAnchor="middle"
+          fill="#999"
+        >
+          {t.label}
+        </text>
+      ))}
+      <line
+        x1={lay.pad}
+        y1={lay.h - lay.pad}
+        x2={lay.w - lay.pad}
+        y2={lay.h - lay.pad}
+        stroke="#bbb"
+      />
+      <line
+        x1={lay.pad}
+        y1={lay.pad}
+        x2={lay.pad}
+        y2={lay.h - lay.pad}
+        stroke="#bbb"
+      />
+      {lay.pts.map((p, i) => (
+        <circle key={i} cx={p.cx} cy={p.cy} r={2} fill="#2b6cb0" fillOpacity={0.5} />
+      ))}
+      <line
+        x1={lay.line.x1}
+        y1={lay.line.y1}
+        x2={lay.line.x2}
+        y2={lay.line.y2}
+        stroke="#e53e3e"
+        strokeWidth={1.5}
+      />
+      <text
+        x={lay.pad + (lay.w - lay.pad * 2) / 2}
+        y={lay.h - 1}
+        fontSize={9}
+        textAnchor="middle"
+        fill="#555"
+      >
+        {xLabel}
+      </text>
+      <text
+        x={9}
+        y={lay.h / 2}
+        fontSize={9}
+        textAnchor="middle"
+        fill="#555"
+        transform={`rotate(-90 9 ${lay.h / 2})`}
+      >
+        {yLabel}
+      </text>
+    </svg>
+  )
+}
+
 const panelStyle: React.CSSProperties = {
   position: 'absolute',
   top: 12,
@@ -563,6 +827,48 @@ const rowStyle: React.CSSProperties = {
   gap: 8,
   justifyContent: 'space-between',
   minWidth: 0,
+}
+
+// Correlation panel lives in the top-left corner; left offset clears Leaflet's
+// zoom control, which sits in that corner by default.
+const corrPanelStyle: React.CSSProperties = {
+  position: 'absolute',
+  top: 12,
+  left: 52,
+  zIndex: 1000,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 8,
+  padding: '10px 12px',
+  borderRadius: 6,
+  background: '#fff',
+  boxShadow: '0 1px 4px rgba(0, 0, 0, 0.3)',
+  font: "14px system-ui, 'Segoe UI', Roboto, sans-serif",
+  width: 260,
+}
+
+const toggleStyle: React.CSSProperties = {
+  border: 'none',
+  background: 'transparent',
+  cursor: 'pointer',
+  fontSize: 14,
+  lineHeight: 1,
+  padding: 0,
+}
+
+const hintStyle: React.CSSProperties = {
+  fontSize: 12,
+  color: '#666',
+  fontStyle: 'italic',
+}
+
+const warnStyle: React.CSSProperties = {
+  fontSize: 12,
+  color: '#8a5a00',
+  background: '#fff7e6',
+  border: '1px solid #ffe3a3',
+  borderRadius: 4,
+  padding: '4px 6px',
 }
 
 export default Map
