@@ -10,12 +10,14 @@ A census value is moved onto a poll by w_tract (intersection area / tract area):
 a tract's count is split across the polls that carve it up, by area share. A
 dimension's per-poll RATE is numerator_poll / denominator_poll, both apportioned.
 
-IMPORTANT (data gap, 2026-12): the census CSVs in this repo each carry only the
-theme TOTAL (a population base), not the category breakdown, so the only clean
-rate today is % renter; income/commute are weak age-structure proxies, NOT income
-level. Genuine dimensions (median income $, % by ethnic origin, % with a degree,
-low-income rate, visible-minority shares) arrive with `breakdowns/` — add them to
-DIMENSIONS then; downstream builders and their output schema don't change.
+NOTE on data sources: the original "theme total" CSVs (income-statistics,
+total-main-mode-of-commuting, etc.) carry only a population base, so income_earner
+and commuter are weak age-structure PROXIES, not real rates. The genuine
+breakdown columns (low-income rate, median employment income, mother-tongue shares)
+are fetched separately by download_regression_dimensions.py and marked "good".
+Still pending (see PENDING_DIMENSIONS): household income, visible minority, ethnic
+origin, education, dwelling type — add them to DIMENSIONS as they land; the
+downstream builders and output schema don't change.
 """
 
 import sys
@@ -59,17 +61,59 @@ DIMENSIONS = [
         "note": "Employed labour force with a usual workplace / population. Weak "
         "employment-intensity proxy; mode split (transit/car/bike) awaits breakdowns.",
     },
+    # Genuine breakdown dimensions (download_regression_dimensions.py). Each value is
+    # an intensive per-tract quantity (a share or a dollar level), so it is moved
+    # onto a poll as a population-weighted mean ("mean" agg), not a count ratio;
+    # `denom` names the weighting base.
+    {
+        "key": "lowincome_lico_pct",
+        "label": "Low-income rate (LICO-AT, %)",
+        "file": "low-income-rate-lico-at",
+        "denom": "population",
+        "agg": "mean",
+        "quality": "good",
+        "note": "Prevalence of low income (LICO after-tax), CensusMapper v_CA21_1085, "
+        "as a share of the applicable population; population-weighted onto polls.",
+    },
+    {
+        "key": "median_employment_income",
+        "label": "Median employment income ($)",
+        "file": "median-employment-income",
+        "denom": "population",
+        "agg": "mean",
+        "quality": "good",
+        "note": "Median 2020 employment income among recipients ($), v_CA21_578; a "
+        "population-weighted mean of tract medians (an areal approximation).",
+    },
+    {
+        "key": "french_mother_tongue_pct",
+        "label": "French mother tongue (%)",
+        "file": "french-mother-tongue-share",
+        "denom": "population",
+        "agg": "mean",
+        "quality": "good",
+        "note": "Single-response French mother tongue (v_CA21_1186) / mother-tongue "
+        "total; population-weighted onto polls.",
+    },
+    {
+        "key": "nonofficial_mother_tongue_pct",
+        "label": "Non-official mother tongue (%)",
+        "file": "non-official-mother-tongue-share",
+        "denom": "population",
+        "agg": "mean",
+        "quality": "good",
+        "note": "Non-official-language mother tongue (v_CA21_1189) / mother-tongue "
+        "total; population-weighted onto polls.",
+    },
 ]
 
 # Themes present as CSVs but carrying only a base total today — surfaced to the
 # frontend as "coming" so the UI can show the intended dimension list honestly.
 PENDING_DIMENSIONS = [
-    "Median household income ($)",
-    "Low-income rate (LIM / LICO)",
+    "Median household income ($)",  # delivered dim is employment income, not household
     "Visible-minority shares (by group)",
     "Ethnic or cultural origin (by group)",
     "Highest certificate / degree attainment",
-    "Mother tongue / language at home (by language)",
     "Dwelling structural type",
 ]
 
@@ -105,6 +149,24 @@ def apportion(parts: list[dict], tract_vals: dict[str, float]) -> float:
     return sum(tract_vals[p["ctuid"]] * p["w_tract"] for p in parts if p["ctuid"] in tract_vals)
 
 
+def weighted_mean(
+    parts: list[dict], values: dict[str, float], weights: dict[str, float]
+) -> float | None:
+    """Population-weighted mean of an intensive per-tract value onto one poll:
+    sum(value * weight * w_tract) / sum(weight * w_tract), over the tracts that
+    carry both a value and a weight. Used for shares / dollar levels, which are
+    averaged (not summed) across the tracts a poll spans. None if no weight lands."""
+    vw = 0.0
+    w = 0.0
+    for p in parts:
+        c = p["ctuid"]
+        if c in values and c in weights:
+            ww = weights[c] * p["w_tract"]
+            vw += values[c] * ww
+            w += ww
+    return round(vw / w, 4) if w > 0 else None
+
+
 def load_dimension_sources() -> tuple[dict, dict]:
     """Return (denoms, numerators): tract-level {GeoUID: value} dicts. Denominators
     (population/households/dwellings) are identical across every census CSV, so
@@ -123,9 +185,14 @@ def poll_census(parts: list[dict], denoms: dict, numerators: dict) -> dict:
     """Per-poll {population, households, dims{}} for one poll's crosswalk parts."""
     dims = {}
     for d in DIMENSIONS:
-        num = apportion(parts, numerators[d["key"]])
-        den = apportion(parts, denoms[d["denom"]])
-        dims[d["key"]] = round(num / den, 4) if den else None
+        if d.get("agg") == "mean":
+            # Intensive value (share/$): population-weighted average across tracts.
+            dims[d["key"]] = weighted_mean(parts, numerators[d["key"]], denoms[d["denom"]])
+        else:
+            # Extensive counts: a true rate numerator_poll / denominator_poll.
+            num = apportion(parts, numerators[d["key"]])
+            den = apportion(parts, denoms[d["denom"]])
+            dims[d["key"]] = round(num / den, 4) if den else None
     return {
         "population": round(apportion(parts, denoms["population"]), 1),
         "households": round(apportion(parts, denoms["households"]), 1),

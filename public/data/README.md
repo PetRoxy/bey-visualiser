@@ -313,12 +313,17 @@ scenario, not the historical record — the table faithfully reflects whatever i
 
 - **Ecological**, not individual: this is a poll-level correlation. "Higher-renter
   polls backed X more" ≠ "renters backed X". Standard aggregation caveat.
-- Only **`renter_pct`** is a real socioeconomic rate today (`quality: "good"`).
-  `income_earner_rate` and `commuter_rate` are `quality: "proxy"` — near-constant
-  age/labour-force ratios, **not** income or mode split; show them muted or hide
-  them. **There is no genuine income dimension yet** (the user's "income"
-  question): true median income $ and the richer dimensions in
-  `pending_dimensions` arrive with the blocked `breakdowns/` download, after which
-  re-running the builder adds them to `dimensions` with no schema change.
+- **`quality: "good"`** dimensions carry real signal: `renter_pct`,
+  `lowincome_lico_pct` (LICO-AT low-income rate), `median_employment_income` ($),
+  and the mother-tongue shares `french_mother_tongue_pct` /
+  `nonofficial_mother_tongue_pct`. These five come from genuine breakdown vectors
+  (`scripts/download_regression_dimensions.py`). `income_earner_rate` and
+  `commuter_rate` remain `quality: "proxy"` — near-constant age/labour-force
+  ratios, **not** income or mode split; show them muted or hide them.
+- The "good" rates/shares are fractions (0..1); `median_employment_income` is a
+  dollar level (~$10k–$86k), so its scatter axis is in $, not 0..1.
+- Still in `pending_dimensions` (await further downloads): household income,
+  visible minority, ethnic origin, education, dwelling type. Re-running the builder
+  adds them to `dimensions` with no schema change.
 - Each `dims` value can be `null` (a poll with no tract overlap); the snippet skips
-  those. Shares are fractions (0..1), not percentages.
+  those.
