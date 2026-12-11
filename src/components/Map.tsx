@@ -24,8 +24,19 @@ import {
   categoryPercent,
   categoricalColor,
 } from '../overlay'
-import { regress, readout, scatterPoints } from '../regression'
-import type { DimMeta, PollRecord, RegressionResult } from '../regression'
+import {
+  regress,
+  readout,
+  scatterPoints,
+  METHOD_LABELS,
+  statSymbol,
+} from '../regression'
+import type {
+  DimMeta,
+  PollRecord,
+  RegressionResult,
+  RegressionMethod,
+} from '../regression'
 
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: markerIcon2x,
@@ -130,6 +141,8 @@ function Map() {
   // it needs a named candidate.
   const [analysis, setAnalysis] = useState<PollAnalysis>()
   const [regDimKey, setRegDimKey] = useState('')
+  const [regMethod, setRegMethod] = useState<RegressionMethod>('ols')
+  const [regWeighted, setRegWeighted] = useState(false)
   const [regOpen, setRegOpen] = useState(true)
 
   // Geometry + list of available overlays, loaded once.
@@ -251,15 +264,16 @@ function Map() {
   // selected ward's table (municipal, where each ward is its own contest).
   const regTable = useMemo(() => {
     if (!analysis) return undefined
-    if (analysis.wards) return analysis.wards.find((w) => String(w.ward) === ward)
+    if (analysis.wards)
+      return analysis.wards.find((w) => String(w.ward) === ward)
     return analysis
   }, [analysis, ward])
 
   const selectedDim = dims.find((d) => d.key === regDimKey)
   const reg = useMemo(() => {
     if (!regTable || !candidate || !regDimKey) return null
-    return regress(regTable, regDimKey, candidate)
-  }, [regTable, candidate, regDimKey])
+    return regress(regTable, regDimKey, candidate, regMethod, regWeighted)
+  }, [regTable, candidate, regDimKey, regMethod, regWeighted])
 
   const styleFeature = (feature?: Feature) => {
     const ctuid = feature?.properties?.CTUID as string | undefined
@@ -332,6 +346,40 @@ function Map() {
                 </select>
               </label>
 
+              <label style={rowStyle}>
+                Fit:
+                <select
+                  value={regMethod}
+                  onChange={(e) =>
+                    setRegMethod(e.target.value as RegressionMethod)
+                  }
+                  style={{ flex: 1, minWidth: 0 }}
+                >
+                  {(
+                    [
+                      'ols',
+                      'theil-sen',
+                      'huber',
+                      'spearman',
+                      'quadratic',
+                    ] as RegressionMethod[]
+                  ).map((m) => (
+                    <option key={m} value={m}>
+                      {METHOD_LABELS[m]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label style={rowStyle}>
+                <input
+                  type="checkbox"
+                  checked={regWeighted}
+                  onChange={(e) => setRegWeighted(e.target.checked)}
+                />{' '}
+                Weight by sample size
+              </label>
+
               {selectedDim?.quality === 'proxy' && (
                 <div style={warnStyle}>
                   {selectedDim.label} is a proxy dimension — the relationship is
@@ -360,15 +408,38 @@ function Map() {
                   />
                   <div style={{ fontSize: 12 }}>
                     <strong>
-                      r={reg.r >= 0 ? '+' : ''}
+                      {statSymbol(reg.method)}={reg.r >= 0 ? '+' : ''}
                       {reg.r.toFixed(2)}
                     </strong>{' '}
-                    · R²={reg.r2.toFixed(2)} · slope={reg.slope >= 0 ? '+' : ''}
-                    {reg.slope.toFixed(2)} · n={reg.n}
+                    · R²={reg.r2.toFixed(2)} · n={reg.n}
                   </div>
                   <div style={{ fontSize: 12, color: '#333' }}>
                     {readout(reg, selectedDim?.label ?? regDimKey, candidate)}
                   </div>
+                  {reg.noise && (
+                    <div
+                      style={{
+                        display: 'inline-block',
+                        fontSize: 11,
+                        fontWeight: 600,
+                        padding: '1px 6px',
+                        borderRadius: 4,
+                        marginTop: 4,
+                        color: '#fff',
+                        background: reg.noise.belowNoise
+                          ? '#b58900'
+                          : reg.noise.significant
+                            ? '#2e7d32'
+                            : '#b58900',
+                      }}
+                    >
+                      {reg.noise.belowNoise
+                        ? 'Below noise floor'
+                        : reg.noise.significant
+                          ? 'Significant effect'
+                          : 'No detectable effect'}
+                    </div>
+                  )}
                 </>
               )}
 
@@ -772,16 +843,32 @@ function CorrelationScatter({
         stroke="#bbb"
       />
       {lay.pts.map((p, i) => (
-        <circle key={i} cx={p.cx} cy={p.cy} r={2} fill="#2b6cb0" fillOpacity={0.5} />
+        <circle
+          key={i}
+          cx={p.cx}
+          cy={p.cy}
+          r={2}
+          fill="#2b6cb0"
+          fillOpacity={0.5}
+        />
       ))}
-      <line
-        x1={lay.line.x1}
-        y1={lay.line.y1}
-        x2={lay.line.x2}
-        y2={lay.line.y2}
-        stroke="#e53e3e"
-        strokeWidth={1.5}
-      />
+      {lay.curve ? (
+        <polyline
+          points={lay.curve.map((p) => `${p.x},${p.y}`).join(' ')}
+          fill="none"
+          stroke="#e53e3e"
+          strokeWidth={1.5}
+        />
+      ) : (
+        <line
+          x1={lay.line.x1}
+          y1={lay.line.y1}
+          x2={lay.line.x2}
+          y2={lay.line.y2}
+          stroke="#e53e3e"
+          strokeWidth={1.5}
+        />
+      )}
       <text
         x={lay.pad + (lay.w - lay.pad * 2) / 2}
         y={lay.h - 1}
