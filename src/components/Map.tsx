@@ -134,6 +134,7 @@ function Map() {
   })
   const [ward, setWard] = useState('') // '' = no poll overlay
   const [candidate, setCandidate] = useState('') // '' = colour by winner
+  const [fillOpacity, setFillOpacity] = useState(0.75) // overlay colour strength
 
   // Correlation panel: the poll-analysis table for the current election plus the
   // chosen census dimension. The ward and candidate come from the choropleth
@@ -282,7 +283,7 @@ function Map() {
       color: '#555',
       weight: 0.5,
       fillColor: color ?? '#f0f0f0',
-      fillOpacity: color ? 0.75 : 0.15,
+      fillOpacity: color ? fillOpacity : 0.15,
     }
   }
 
@@ -293,7 +294,7 @@ function Map() {
       color: '#444',
       weight: 0.5,
       fillColor: color ?? '#eaeaea',
-      fillOpacity: color ? 0.8 : 0.1,
+      fillOpacity: color ? fillOpacity : 0.1,
     }
   }
 
@@ -543,6 +544,19 @@ function Map() {
           </label>
         )}
 
+        <label style={rowStyle}>
+          Colour opacity:
+          <input
+            type="range"
+            min={0.1}
+            max={1}
+            step={0.05}
+            value={fillOpacity}
+            onChange={(e) => setFillOpacity(Number(e.target.value))}
+            style={{ flex: 1, minWidth: 0 }}
+          />
+        </label>
+
         {pollPainted && <Legend painted={pollPainted} />}
         {painted && <Legend painted={painted} />}
       </div>
@@ -559,7 +573,7 @@ function Map() {
         />
         {tracts && (
           <GeoJSON
-            key={`${slug}:${categoryId}`}
+            key={`${slug}:${categoryId}:${fillOpacity}`}
             data={tracts}
             style={styleFeature}
             onEachFeature={(feature, layer) => {
@@ -580,7 +594,7 @@ function Map() {
         )}
         {wardPollData && (
           <GeoJSON
-            key={`poll:${ward}:${candidate}`}
+            key={`poll:${ward}:${candidate}:${fillOpacity}`}
             data={wardPollData}
             style={stylePollFeature}
             onEachFeature={(feature, layer) => {
