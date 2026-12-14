@@ -16,8 +16,8 @@ and commuter are weak age-structure PROXIES, not real rates. The genuine
 breakdown columns (low-income rate, median employment income, mother-tongue shares)
 are fetched separately by download_regression_dimensions.py and marked "good".
 Still pending (see PENDING_DIMENSIONS): household income, visible minority, ethnic
-origin, education, dwelling type — add them to DIMENSIONS as they land; the
-downstream builders and output schema don't change.
+origin, education — add them to DIMENSIONS as they land; the downstream builders
+and output schema don't change.
 """
 
 import sys
@@ -105,6 +105,50 @@ DIMENSIONS = [
         "note": "Non-official-language mother tongue (v_CA21_1189) / mother-tongue "
         "total; population-weighted onto polls.",
     },
+    # Dwelling structural type, as shares of all occupied private dwellings
+    # (v_CA21_434). Each is an intensive per-tract share (0..1); low-rise folds
+    # in duplex flats (438) + <5-storey buildings (439).
+    {
+        "key": "apartment_pct",
+        "label": "All apartments (%)",
+        "file": "dwelling-apartment-share",
+        "denom": "dwellings",
+        "agg": "mean",
+        "quality": "good",
+        "note": "All apartments — duplex flat (v_CA21_438) + <5-storey (439) + "
+        "5+-storey (440) — as a share of occupied private dwellings (434); "
+        "dwellings-weighted onto polls.",
+    },
+    {
+        "key": "highrise_pct",
+        "label": "High-rise / condo, 5+ storeys (%)",
+        "file": "dwelling-highrise-share",
+        "denom": "dwellings",
+        "agg": "mean",
+        "quality": "good",
+        "note": "Apartment in a 5+-storey building (v_CA21_440) as a share of "
+        "occupied private dwellings (434); dwellings-weighted onto polls.",
+    },
+    {
+        "key": "lowrise_apartment_pct",
+        "label": "Low-rise apartments, duplex / <5 storeys (%)",
+        "file": "dwelling-lowrise-share",
+        "denom": "dwellings",
+        "agg": "mean",
+        "quality": "good",
+        "note": "Duplex flat (v_CA21_438) + <5-storey building (439) as a share of "
+        "occupied private dwellings (434); dwellings-weighted onto polls.",
+    },
+    {
+        "key": "detached_pct",
+        "label": "Single-detached house (%)",
+        "file": "dwelling-detached-share",
+        "denom": "dwellings",
+        "agg": "mean",
+        "quality": "good",
+        "note": "Single-detached house (v_CA21_435) as a share of occupied private "
+        "dwellings (434); dwellings-weighted onto polls.",
+    },
 ]
 
 # Themes present as CSVs but carrying only a base total today — surfaced to the
@@ -114,7 +158,6 @@ PENDING_DIMENSIONS = [
     "Visible-minority shares (by group)",
     "Ethnic or cultural origin (by group)",
     "Highest certificate / degree attainment",
-    "Dwelling structural type",
 ]
 
 

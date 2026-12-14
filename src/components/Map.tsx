@@ -82,6 +82,13 @@ const POLL_SOURCES: PollSource[] = [
     subdivisions: `${DATA}/byelection-2026/poll_subdivisions.geojson`,
     analysis: `${DATA}/byelection-2026/poll-analysis-35007.json`,
   },
+  {
+    id: 'mayoral-election-2026',
+    label: 'Mayoral 2026 — City-wide',
+    index: `${DATA}/mayoral-election-2026/poll_index.json`,
+    subdivisions: `${DATA}/mayoral-election-2026/poll_subdivisions.geojson`,
+    analysis: `${DATA}/mayoral-election-2026/poll-analysis-mayoral.json`,
+  },
 ]
 
 const CLASSES = 5 // quantile classes for the choropleths
@@ -163,10 +170,6 @@ function Map() {
   useEffect(() => {
     const source =
       POLL_SOURCES.find((s) => s.id === pollSource) ?? POLL_SOURCES[0]
-    setWard('')
-    setCandidate('')
-    setPollData(undefined)
-    setAnalysis(undefined)
     fetch(source.analysis)
       .then((res) => res.json())
       .then(setAnalysis)
@@ -192,10 +195,7 @@ function Map() {
 
   // Load the selected dataset's values on demand.
   useEffect(() => {
-    if (!slug) {
-      setDataset(undefined)
-      return
-    }
+    if (!slug) return
     let cancelled = false
     fetch(`${DATA}/breakdowns/${slug}.json`)
       .then((res) => res.json())
@@ -212,6 +212,36 @@ function Map() {
       cancelled = true
     }
   }, [slug])
+
+  // "Show N more" in a poll tooltip is a native <details>, but the tooltip
+  // follows the mouse so it's awkward to click. The E key toggles its open state
+  // instead — it toggles every <details> currently in an open Leaflet tooltip.
+  // Guarded so it doesn't fire while the user is typing in a control.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'e') return
+      const target = document.activeElement
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLSelectElement ||
+        target instanceof HTMLTextAreaElement
+      ) {
+        return
+      }
+      const details = document.querySelectorAll<HTMLElement>(
+        '.leaflet-tooltip details',
+      )
+      if (details.length === 0) return
+      details.forEach((el) => {
+        const d = el as HTMLDetailsElement
+        d.open = !d.open
+      })
+      // Prevent the browser default (e.g. quick-find) since we handled the key.
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   // Per-tract value (percentage or decile) and the colour classification.
   const painted = useMemo(() => {
@@ -230,23 +260,20 @@ function Map() {
     return features.length ? { ...pollData, features } : undefined
   }, [pollData, ward])
 
-  const pollPainted = useMemo(
-    () => paintPoll(wardPollData, candidate),
-    [wardPollData, candidate],
-  )
-
   // Candidates that ran in the chosen ward, for the candidate picker.
   const candidatesForWard = useMemo(
     () => (ward ? (pollIndex.wardCandidates[ward] ?? []) : []),
     [pollIndex, ward],
   )
 
-  // A candidate is only valid within its own ward, so drop it when the ward
-  // changes (or on initial load) and default to the winners view.
-  useEffect(() => {
-    if (!candidate || candidatesForWard.includes(candidate)) return
-    setCandidate('')
-  }, [candidate, candidatesForWard])
+  // A candidate is only valid within its own ward, so default to the winners
+  // view when it isn't in the chosen ward.
+  const activeCandidate = candidatesForWard.includes(candidate) ? candidate : ''
+
+  const pollPainted = useMemo(
+    () => paintPoll(wardPollData, activeCandidate),
+    [wardPollData, activeCandidate],
+  )
 
   // --- Correlation (ecological OLS) -----------------------------------------
   // Census dimensions shipped with the analysis table, and the "pending" ones
@@ -255,11 +282,9 @@ function Map() {
   const pendingDims = analysis?.pending_dimensions ?? []
 
   // Keep the dimension picker on a real key as tables load / change.
-  useEffect(() => {
-    if (dims.length && !dims.some((d) => d.key === regDimKey)) {
-      setRegDimKey(dims[0].key)
-    }
-  }, [dims, regDimKey])
+  const activeRegDimKey = dims.some((d) => d.key === regDimKey)
+    ? regDimKey
+    : (dims[0]?.key ?? '')
 
   // The table to regress over: the flat district table (by-election) or the
   // selected ward's table (municipal, where each ward is its own contest).
@@ -270,11 +295,17 @@ function Map() {
     return analysis
   }, [analysis, ward])
 
-  const selectedDim = dims.find((d) => d.key === regDimKey)
+  const selectedDim = dims.find((d) => d.key === activeRegDimKey)
   const reg = useMemo(() => {
-    if (!regTable || !candidate || !regDimKey) return null
-    return regress(regTable, regDimKey, candidate, regMethod, regWeighted)
-  }, [regTable, candidate, regDimKey, regMethod, regWeighted])
+    if (!regTable || !activeCandidate || !activeRegDimKey) return null
+    return regress(
+      regTable,
+      activeRegDimKey,
+      activeCandidate,
+      regMethod,
+      regWeighted,
+    )
+  }, [regTable, activeCandidate, activeRegDimKey, regMethod, regWeighted])
 
   const styleFeature = (feature?: Feature) => {
     const ctuid = feature?.properties?.CTUID as string | undefined
@@ -325,7 +356,7 @@ function Map() {
               <label style={rowStyle}>
                 Dimension:
                 <select
-                  value={regDimKey}
+                  value={activeRegDimKey}
                   onChange={(e) => setRegDimKey(e.target.value)}
                   style={{ flex: 1, minWidth: 0 }}
                 >
@@ -392,20 +423,20 @@ function Map() {
                 <div style={hintStyle}>
                   Pick a ward and a candidate (above) to run a correlation.
                 </div>
-              ) : !candidate ? (
+              ) : !activeCandidate ? (
                 <div style={hintStyle}>
                   Pick a candidate (not “Winner”) to run a correlation.
                 </div>
               ) : !reg ? (
                 <div style={hintStyle}>
-                  Not enough polls to regress {candidate} in this contest.
+                  Not enough polls to regress {activeCandidate} in this contest.
                 </div>
               ) : (
                 <>
                   <CorrelationScatter
                     reg={reg}
-                    xLabel={selectedDim?.label ?? regDimKey}
-                    yLabel={`${candidate} share`}
+                    xLabel={selectedDim?.label ?? activeRegDimKey}
+                    yLabel={`${activeCandidate} share`}
                   />
                   <div style={{ fontSize: 12 }}>
                     <strong>
@@ -415,7 +446,11 @@ function Map() {
                     · R²={reg.r2.toFixed(2)} · n={reg.n}
                   </div>
                   <div style={{ fontSize: 12, color: '#333' }}>
-                    {readout(reg, selectedDim?.label ?? regDimKey, candidate)}
+                    {readout(
+                      reg,
+                      selectedDim?.label ?? activeRegDimKey,
+                      activeCandidate,
+                    )}
                   </div>
                   {reg.noise && (
                     <div
@@ -460,6 +495,7 @@ function Map() {
             onChange={(e) => {
               setSlug(e.target.value)
               setCategoryId('')
+              if (!e.target.value) setDataset(undefined)
             }}
           >
             <option value="">None (boundaries only)</option>
@@ -498,7 +534,13 @@ function Map() {
           Election:
           <select
             value={pollSource}
-            onChange={(e) => setPollSource(e.target.value)}
+            onChange={(e) => {
+              setPollSource(e.target.value)
+              setWard('')
+              setCandidate('')
+              setPollData(undefined)
+              setAnalysis(undefined)
+            }}
             style={{ flex: 1, minWidth: 0 }}
           >
             {POLL_SOURCES.map((source) => (
@@ -531,7 +573,7 @@ function Map() {
           <label style={rowStyle}>
             Candidate:
             <select
-              value={candidate}
+              value={activeCandidate}
               onChange={(e) => setCandidate(e.target.value)}
             >
               <option value="">Winner (by vote share)</option>
@@ -542,6 +584,13 @@ function Map() {
               ))}
             </select>
           </label>
+        )}
+
+        {wardPollData && (
+          <div style={hintStyle}>
+            Poll tooltips list the top 5 candidates (+ your pick). Press{' '}
+            <kbd style={kbdStyle}>E</kbd> to expand or collapse the rest.
+          </div>
         )}
 
         <label style={rowStyle}>
@@ -594,11 +643,13 @@ function Map() {
         )}
         {wardPollData && (
           <GeoJSON
-            key={`poll:${ward}:${candidate}:${fillOpacity}`}
+            key={`poll:${ward}:${activeCandidate}:${fillOpacity}`}
             data={wardPollData}
             style={stylePollFeature}
             onEachFeature={(feature, layer) => {
-              layer.bindTooltip(resultsHtml(feature.properties, candidate))
+              layer.bindTooltip(
+                resultsHtml(feature.properties, activeCandidate),
+              )
             }}
           />
         )}
@@ -645,9 +696,14 @@ function paint(dataset: Dataset, categoryId: string): Painted {
   return { colors, values, legend }
 }
 
-// Full ranked poll results for a sub-division, as tooltip HTML. The poll
-// winner is flagged with a star; when a candidate is selected they are also
-// highlighted. Candidates are listed highest-vote first.
+// Ranked poll results for a sub-division, as tooltip HTML. The winner is flagged
+// with a star; when a candidate is selected they are also highlighted. For
+// fields with many candidates, only the top 5 plus the selected candidate are
+// shown by default — the remainder are tucked into a collapsed <details> "Show N
+// more" toggle so the tooltip stays compact but the full list is still
+// reachable. Small fields (6 or fewer) show in full with no toggle.
+const TOOLTIP_TOP = 5
+
 function resultsHtml(
   properties: Record<string, unknown> | undefined,
   candidate: string,
@@ -661,15 +717,38 @@ function resultsHtml(
   }
   const rows = Object.entries(poll.votes).sort((a, b) => b[1] - a[1])
   const winner = rows[0]?.[0] ?? ''
-  const lines = rows.map(([cname, votes]) => {
+
+  const lineFor = ([cname, votes]: [string, number]) => {
     const pct = ((votes / poll.total) * 100).toFixed(1)
     const marks = []
     if (cname === winner) marks.push('★ winner')
     if (candidate && cname === candidate) marks.push('selected')
     const suffix = marks.length ? ` &nbsp;(${marks.join(' · ')})` : ''
-    return `${escapeHtml(cname as string)}: ${votes} (${pct}%)${suffix}`
-  })
-  return `<strong>${escapeHtml(areaName)}</strong><br/>${lines.join('<br/>')}`
+    return `${escapeHtml(cname)}: ${votes} (${pct}%)${suffix}`
+  }
+
+  const topNames = new Set(rows.slice(0, TOOLTIP_TOP).map((r) => r[0]))
+  if (candidate && poll.votes[candidate] != null) topNames.add(candidate)
+
+  const visible = rows.filter((r) => topNames.has(r[0]))
+  const rest = rows.filter((r) => !topNames.has(r[0]))
+
+  // A "Show N more" toggle only earns its space when it hides several candidates;
+  // fold a short remainder into the main list so small fields (6 or fewer) show
+  // in full with no toggle.
+  if (rest.length <= 1) {
+    return `<strong>${escapeHtml(areaName)}</strong><br/>${rows
+      .map(lineFor)
+      .join('<br/>')}`
+  }
+
+  let html = `<strong>${escapeHtml(areaName)}</strong><br/>${visible
+    .map(lineFor)
+    .join('<br/>')}`
+  html += `<br/><details><summary>Show ${rest.length} more</summary>${rest
+    .map(lineFor)
+    .join('<br/>')}</details>`
+  return html
 }
 
 function escapeHtml(s: string): string {
@@ -961,6 +1040,15 @@ const hintStyle: React.CSSProperties = {
   fontSize: 12,
   color: '#666',
   fontStyle: 'italic',
+}
+
+const kbdStyle: React.CSSProperties = {
+  font: `11px system-ui, 'Segoe UI', Roboto, sans-serif`,
+  fontStyle: 'normal',
+  padding: '1px 4px',
+  borderRadius: 3,
+  border: '1px solid #ccc',
+  background: '#f4f4f4',
 }
 
 const warnStyle: React.CSSProperties = {
