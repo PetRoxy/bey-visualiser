@@ -149,6 +149,76 @@ DIMENSIONS = [
         "note": "Single-detached house (v_CA21_435) as a share of occupied private "
         "dwellings (434); dwellings-weighted onto polls.",
     },
+    # Main mode of commuting, as shares of all employed commuters (v_CA21_7632:
+    # employed labour force 15+ with a usual workplace). Each is an intensive
+    # per-tract share (0..1); active folds bike + walk, and non-car is the sum of
+    # the non-car modes (transit + bike + walk + other). CensusMapper's mode cells
+    # are 25% sample, independently imputed, so the five modes don't always sum to
+    # the total: non-car is ~, not exactly, 1 - car (gap up to ~13% on small
+    # tracts, ~0 on large ones).
+    {
+        "key": "car_commute_pct",
+        "label": "Car, truck or van commute (%)",
+        "file": "commute-car-share.csv",
+        "denom": "population",
+        "agg": "mean",
+        "quality": "good",
+        "note": "Car/truck/van main mode (v_CA21_7635) as a share of all main-mode "
+        "commuters (7632); population-weighted onto polls.",
+    },
+    {
+        "key": "transit_commute_pct",
+        "label": "Public transit commute (%)",
+        "file": "commute-transit-share.csv",
+        "denom": "population",
+        "agg": "mean",
+        "quality": "good",
+        "note": "Public-transit main mode (v_CA21_7644) as a share of all main-mode "
+        "commuters (7632); population-weighted onto polls.",
+    },
+    {
+        "key": "bike_commute_pct",
+        "label": "Bicycle commute (%)",
+        "file": "commute-bike-share.csv",
+        "denom": "population",
+        "agg": "mean",
+        "quality": "good",
+        "note": "Bicycle main mode (v_CA21_7650) as a share of all main-mode "
+        "commuters (7632); population-weighted onto polls.",
+    },
+    {
+        "key": "walk_commute_pct",
+        "label": "Walked commute (%)",
+        "file": "commute-walk-share.csv",
+        "denom": "population",
+        "agg": "mean",
+        "quality": "good",
+        "note": "Walked main mode (v_CA21_7647) as a share of all main-mode "
+        "commuters (7632); population-weighted onto polls.",
+    },
+    {
+        "key": "active_commute_pct",
+        "label": "Active commute, bike + walk (%)",
+        "file": "commute-active-share.csv",
+        "denom": "population",
+        "agg": "mean",
+        "quality": "good",
+        "note": "Bicycle (v_CA21_7650) + walked (7647) as a share of all main-mode "
+        "commuters (7632); population-weighted onto polls.",
+    },
+    {
+        "key": "non_car_commute_pct",
+        "label": "Non-private-car commute, transit + bike + walk + other (%)",
+        "file": "commute-non-car-share.csv",
+        "denom": "population",
+        "agg": "mean",
+        "quality": "good",
+        "note": "Transit (7644) + bike (7650) + walk (7647) + other (7653) as a "
+        "share of all main-mode commuters (7632). NOT exactly 1 - car (7635): the "
+        "CensusMapper 25% sample mode cells are independently imputed and don't "
+        "always sum to the parent total, so non-car differs from 1 - car by up to "
+        "~13% on small tracts (~0 on large ones).",
+    },
 ]
 
 # Themes present as CSVs but carrying only a base total today — surfaced to the

@@ -144,6 +144,75 @@ DIMENSION_SPECS = [
         ],
         "compute": lambda df: (num(df, "v_CA21_435") / num(df, "v_CA21_434")).where(num(df, "v_CA21_434") > 0),
     },
+    # Main mode of commuting, as shares of all employed commuters (7632: employed
+    # labour force 15+ with a usual workplace). Each is an intensive per-tract share
+    # (0..1). Active folds bike (7650) + walk (7647). non-car is the sum of the
+    # non-car modes (7644+7647+7650+7653); it is ~, not exactly, 1 - car because
+    # CensusMapper's 25% sample mode cells are independently imputed and don't
+    # always sum to the parent total (gap up to ~13% on small tracts, ~0 large).
+    {
+        "stem": "commute-car-share",
+        "label": "Car, truck or van (share of main-mode commuters)",
+        "vectors": [
+            "v_CA21_7632",  # Main mode of commuting — total (denominator)
+            "v_CA21_7635",  # Car, truck or van
+        ],
+        "compute": lambda df: (num(df, "v_CA21_7635") / num(df, "v_CA21_7632")).where(num(df, "v_CA21_7632") > 0),
+    },
+    {
+        "stem": "commute-transit-share",
+        "label": "Public transit (share of main-mode commuters)",
+        "vectors": [
+            "v_CA21_7632",  # Main mode of commuting — total (denominator)
+            "v_CA21_7644",  # Public transit
+        ],
+        "compute": lambda df: (num(df, "v_CA21_7644") / num(df, "v_CA21_7632")).where(num(df, "v_CA21_7632") > 0),
+    },
+    {
+        "stem": "commute-bike-share",
+        "label": "Bicycle (share of main-mode commuters)",
+        "vectors": [
+            "v_CA21_7632",  # Main mode of commuting — total (denominator)
+            "v_CA21_7650",  # Bicycle
+        ],
+        "compute": lambda df: (num(df, "v_CA21_7650") / num(df, "v_CA21_7632")).where(num(df, "v_CA21_7632") > 0),
+    },
+    {
+        "stem": "commute-walk-share",
+        "label": "Walked (share of main-mode commuters)",
+        "vectors": [
+            "v_CA21_7632",  # Main mode of commuting — total (denominator)
+            "v_CA21_7647",  # Walked
+        ],
+        "compute": lambda df: (num(df, "v_CA21_7647") / num(df, "v_CA21_7632")).where(num(df, "v_CA21_7632") > 0),
+    },
+    {
+        "stem": "commute-active-share",
+        "label": "Active commute, bike + walk (share of main-mode commuters)",
+        "vectors": [
+            "v_CA21_7632",  # Main mode of commuting — total (denominator)
+            "v_CA21_7650",  # Bicycle
+            "v_CA21_7647",  # Walked
+        ],
+        "compute": lambda df: (
+            (num(df, "v_CA21_7650") + num(df, "v_CA21_7647")) / num(df, "v_CA21_7632")
+        ).where(num(df, "v_CA21_7632") > 0),
+    },
+    {
+        "stem": "commute-non-car-share",
+        "label": "Non-private-car, transit + bike + walk + other (share of main-mode commuters)",
+        "vectors": [
+            "v_CA21_7632",  # Main mode of commuting — total (denominator)
+            "v_CA21_7644",  # Public transit
+            "v_CA21_7650",  # Bicycle
+            "v_CA21_7647",  # Walked
+            "v_CA21_7653",  # Other method
+        ],
+        "compute": lambda df: (
+            (num(df, "v_CA21_7644") + num(df, "v_CA21_7650") + num(df, "v_CA21_7647") + num(df, "v_CA21_7653"))
+            / num(df, "v_CA21_7632")
+        ).where(num(df, "v_CA21_7632") > 0),
+    },
 ]
 
 _STEMS = {s["stem"] for s in DIMENSION_SPECS}
