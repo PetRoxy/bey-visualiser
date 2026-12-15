@@ -219,6 +219,79 @@ DIMENSIONS = [
         "always sum to the parent total, so non-car differs from 1 - car by up to "
         "~13% on small tracts (~0 on large ones).",
     },
+    # Demographic composition, as shares of the tract population (or households).
+    # Each is an intensive per-tract share (0..1), population-weighted onto polls.
+    {
+        "key": "visible_minority_pct",
+        "label": "Visible minority (%)",
+        "file": "visible-minority-share.csv",
+        "denom": "population",
+        "agg": "mean",
+        "quality": "good",
+        "note": "Visible-minority population (v_CA21_4875) as a share of total "
+        "population (v_CA21_1); population-weighted onto polls.",
+    },
+    {
+        "key": "median_income",
+        "label": "Median total income ($)",
+        "file": "median-income.csv",
+        "denom": "population",
+        "agg": "mean",
+        "quality": "good",
+        "note": "Median 2020 total income ($) (v_CA21_560); a population-weighted "
+        "mean of tract medians (an areal approximation).",
+    },
+    {
+        "key": "postsecondary_pct",
+        "label": "Postsecondary credential (%)",
+        "file": "postsecondary-education-share.csv",
+        "denom": "population",
+        "agg": "mean",
+        "quality": "good",
+        "note": "Population 15+ with a postsecondary credential (v_CA21_5826) as a "
+        "share of population 15+ with a credential (v_CA21_5817); "
+        "population-weighted onto polls.",
+    },
+    {
+        "key": "single_person_pct",
+        "label": "Single-person households (%)",
+        "file": "single-person-household-share.csv",
+        "denom": "households",
+        "agg": "mean",
+        "quality": "good",
+        "note": "Single-person households (v_CA21_444) as a share of occupied "
+        "private dwellings (v_CA21_443); households-weighted onto polls.",
+    },
+    {
+        "key": "labour_force_pct",
+        "label": "Labour-force participation (%)",
+        "file": "labour-force-participation.csv",
+        "denom": "population",
+        "agg": "mean",
+        "quality": "good",
+        "note": "Labour force 15+ (v_CA21_6495) as a share of population 15+ "
+        "(v_CA21_6492); population-weighted onto polls.",
+    },
+    {
+        "key": "senior_65_pct",
+        "label": "Population 65 and over (%)",
+        "file": "senior-65-plus-share.csv",
+        "denom": "population",
+        "agg": "mean",
+        "quality": "good",
+        "note": "Population 65 and over (v_CA21_251) as a share of total "
+        "population (v_CA21_1); population-weighted onto polls.",
+    },
+    {
+        "key": "immigrant_pct",
+        "label": "Immigrants (%)",
+        "file": "immigrant-share.csv",
+        "denom": "population",
+        "agg": "mean",
+        "quality": "good",
+        "note": "Immigrants (v_CA21_4412) as a share of total population "
+        "(v_CA21_4406); population-weighted onto polls.",
+    },
 ]
 
 # Themes present as CSVs but carrying only a base total today — surfaced to the
@@ -227,7 +300,6 @@ PENDING_DIMENSIONS = [
     "Median household income ($)",  # delivered dim is employment income, not household
     "Visible-minority shares (by group)",
     "Ethnic or cultural origin (by group)",
-    "Highest certificate / degree attainment",
 ]
 
 

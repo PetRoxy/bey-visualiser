@@ -213,6 +213,69 @@ DIMENSION_SPECS = [
             / num(df, "v_CA21_7632")
         ).where(num(df, "v_CA21_7632") > 0),
     },
+    # --- Demographic composition (2021) ---
+    {
+        "stem": "visible-minority-share",
+        "label": "Visible minority (share of population)",
+        "vectors": [
+            "v_CA21_1",     # Total population
+            "v_CA21_4875",  # Visible minority (any group)
+        ],
+        "compute": lambda df: (num(df, "v_CA21_4875") / num(df, "v_CA21_1")).where(num(df, "v_CA21_1") > 0),
+    },
+    {
+        "stem": "median-income",
+        "label": "Median total income ($)",
+        "vectors": [
+            "v_CA21_560",  # Median total income (dollar level, single vector)
+        ],
+        "compute": lambda df: num(df, "v_CA21_560"),
+    },
+    {
+        "stem": "postsecondary-education-share",
+        "label": "Postsecondary credential (share of population 15+)",
+        "vectors": [
+            "v_CA21_5817",  # Population 15+ with a credential (denominator)
+            "v_CA21_5826",  # Population 15+ with postsecondary credential
+        ],
+        "compute": lambda df: (num(df, "v_CA21_5826") / num(df, "v_CA21_5817")).where(num(df, "v_CA21_5817") > 0),
+    },
+    {
+        "stem": "single-person-household-share",
+        "label": "Single-person households (share of total households)",
+        "vectors": [
+            "v_CA21_443",  # Total occupied private dwellings (households)
+            "v_CA21_444",  # Single-person households
+        ],
+        "compute": lambda df: (num(df, "v_CA21_444") / num(df, "v_CA21_443")).where(num(df, "v_CA21_443") > 0),
+    },
+    {
+        "stem": "labour-force-participation",
+        "label": "Labour-force participation rate (% of population 15+)",
+        "vectors": [
+            "v_CA21_6492",  # Population 15+ (denominator)
+            "v_CA21_6495",  # Labour force 15+
+        ],
+        "compute": lambda df: (num(df, "v_CA21_6495") / num(df, "v_CA21_6492")).where(num(df, "v_CA21_6492") > 0),
+    },
+    {
+        "stem": "senior-65-plus-share",
+        "label": "Population 65 and over (share of population)",
+        "vectors": [
+            "v_CA21_1",   # Total population
+            "v_CA21_251", # Population 65 and over
+        ],
+        "compute": lambda df: (num(df, "v_CA21_251") / num(df, "v_CA21_1")).where(num(df, "v_CA21_1") > 0),
+    },
+    {
+        "stem": "immigrant-share",
+        "label": "Immigrants (share of population)",
+        "vectors": [
+            "v_CA21_4406",  # Total population (denominator for immigration status)
+            "v_CA21_4412",  # Immigrants
+        ],
+        "compute": lambda df: (num(df, "v_CA21_4412") / num(df, "v_CA21_4406")).where(num(df, "v_CA21_4406") > 0),
+    },
 ]
 
 _STEMS = {s["stem"] for s in DIMENSION_SPECS}
