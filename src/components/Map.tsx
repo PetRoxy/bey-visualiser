@@ -266,6 +266,26 @@ function Map() {
     [pollIndex, ward],
   )
 
+  // The picker lists candidates by how well they finished: aggregate each
+  // candidate's votes across the ward's sub-divisions and sort descending.
+  // Falls back to the index order when the ward's poll data hasn't loaded.
+  const orderedCandidates = useMemo(() => {
+    if (!wardPollData) return candidatesForWard
+    const totals: Record<string, number> = {}
+    for (const f of wardPollData.features) {
+      const poll = f.properties?.poll as
+        { votes?: Record<string, number> } | undefined
+      const votes = poll?.votes
+      if (!votes) continue
+      for (const [name, n] of Object.entries(votes)) {
+        totals[name] = (totals[name] ?? 0) + n
+      }
+    }
+    return [...candidatesForWard].sort(
+      (a, b) => (totals[b] ?? 0) - (totals[a] ?? 0) || a.localeCompare(b),
+    )
+  }, [candidatesForWard, wardPollData])
+
   // A candidate is only valid within its own ward, so default to the winners
   // view when it isn't in the chosen ward.
   const activeCandidate = candidatesForWard.includes(candidate) ? candidate : ''
@@ -577,7 +597,7 @@ function Map() {
               onChange={(e) => setCandidate(e.target.value)}
             >
               <option value="">Winner (by vote share)</option>
-              {candidatesForWard.map((name) => (
+              {orderedCandidates.map((name) => (
                 <option key={name} value={name}>
                   {name}
                 </option>
