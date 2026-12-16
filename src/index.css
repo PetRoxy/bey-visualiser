@@ -1,7 +1,28 @@
 :root {
   font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;
-  color-scheme: light dark;
+  color-scheme: light;
+
+  --brand: #863bff;
+  --brand-600: #6a2fd0;
+
+  --panel-bg: #ffffff;
+  --panel-bg-soft: #f6f7fb;
+  --text: #1a1a2e;
+  --text-soft: #55556a;
+  --text-mut: #8a8a9e;
+  --border: #e4e4ee;
+  --border-strong: #cfcfdd;
+
+  --radius: 12px;
+  --radius-sm: 6px;
+  --shadow: 0 1px 2px rgba(20, 20, 40, 0.06), 0 8px 24px rgba(20, 20, 40, 0.1);
+
+  --success: #2e7d32;
+  --warning: #b58900;
+  --trend: #e53e3e;
+
+  --fs-sm: 12px;
 }
 
 * {
@@ -13,4 +34,142 @@ body,
 #root {
   margin: 0;
   height: 100%;
+}
+
+body {
+  background: var(--panel-bg-soft);
+  color: var(--text);
+}
+
+/* Form controls, scoped to the map panels so the map stays visually dominant. */
+.panel select {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--panel-bg-soft);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 5px 26px 5px 8px;
+  appearance: none;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2355556a' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.panel select:focus-visible {
+  outline: none;
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(134, 59, 255, 0.18);
+}
+
+.panel input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--brand);
+  cursor: pointer;
+}
+
+.panel input[type='checkbox'] {
+  accent-color: var(--brand);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+.panel kbd {
+  font:
+    11px system-ui,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  font-style: normal;
+  padding: 1px 5px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  background: var(--panel-bg-soft);
+  color: var(--text-soft);
+}
+
+.panel details {
+  font-size: 12px;
+  color: var(--text-soft);
+}
+
+.panel details > summary {
+  cursor: pointer;
+  color: var(--brand-600);
+  user-select: none;
+}
+
+/* Leaflet popups and tooltips, brought in line with the card language. */
+.leaflet-popup-content-wrapper,
+.leaflet-tooltip {
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  font-family: inherit;
+}
+
+.leaflet-popup-content {
+  margin: 10px 12px;
+  line-height: 1.45;
+}
+
+/* Loading / error overlay shown over the map for the map-critical tracts layer. */
+.map-state {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 500;
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 200px;
+  text-align: center;
+  color: var(--text-soft);
+  font-size: var(--fs-sm);
+}
+
+.spinner {
+  width: 26px;
+  height: 26px;
+  border: 3px solid var(--border);
+  border-top-color: var(--brand);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.btn {
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--brand-600);
+  background: var(--panel-bg-soft);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 4px 12px;
+  cursor: pointer;
+}
+
+.btn:hover {
+  border-color: var(--brand);
 }

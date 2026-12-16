@@ -37,7 +37,7 @@ export interface DecileDataset {
 export type Dataset = CompositionDataset | DecileDataset
 
 // ColorBrewer YlOrRd stops, interpolated for an arbitrary number of classes.
-const RAMP = ['#ffffb2', '#fecc5c', '#fd8d3c', '#f03b20', '#bd0026']
+export const RAMP = ['#ffffb2', '#fecc5c', '#fd8d3c', '#f03b20', '#bd0026']
 
 /** Colour for t in [0, 1] along the sequential ramp. */
 export function rampColor(t: number): string {

@@ -19,6 +19,7 @@ import type {
 } from '../overlay'
 import {
   rampColor,
+  RAMP,
   quantileBreaks,
   classOf,
   categoryPercent,
@@ -93,6 +94,28 @@ const POLL_SOURCES: PollSource[] = [
 
 const CLASSES = 5 // quantile classes for the choropleths
 
+// Inline styles reference these CSS custom properties (defined in index.css) so
+// panels, charts, and legend swatches share one design language instead of
+// drifting hard-coded colours.
+const tokens = {
+  panelBg: 'var(--panel-bg)',
+  panelBgSoft: 'var(--panel-bg-soft)',
+  text: 'var(--text)',
+  textSoft: 'var(--text-soft)',
+  textMut: 'var(--text-mut)',
+  border: 'var(--border)',
+  borderStrong: 'var(--border-strong)',
+  brand: 'var(--brand)',
+  brand600: 'var(--brand-600)',
+  success: 'var(--success)',
+  warning: 'var(--warning)',
+  trend: 'var(--trend)',
+  radius: 'var(--radius)',
+  radiusSm: 'var(--radius-sm)',
+  shadow: 'var(--shadow)',
+  fsSm: 'var(--fs-sm)',
+} as const
+
 // Per-ward candidate index, loaded from each election's poll_index.json.
 interface PollIndex {
   wards: number[]
@@ -120,16 +143,22 @@ interface PollAnalysis {
   }[]
 }
 
+type LoadStatus = 'loading' | 'ok' | 'error'
+
 function Map() {
   // Default view: centroid of the Beaches-East York ward.
   const center: [number, number] = [43.6713, -79.3019]
 
   const [tracts, setTracts] = useState<FeatureCollection>()
+  const [tractsState, setTractsState] = useState<LoadStatus>('loading')
+  const [baseNonce, setBaseNonce] = useState(0) // bump to retry the base load
   const [index, setIndex] = useState<IndexEntry[]>([])
 
   const [slug, setSlug] = useState('') // '' = no overlay
   const [categoryId, setCategoryId] = useState('')
   const [dataset, setDataset] = useState<Dataset>()
+  const [datasetState, setDatasetState] = useState<LoadStatus>('ok')
+  const [datasetNonce, setDatasetNonce] = useState(0) // bump to retry the dataset load
   const [pollSource, setPollSource] = useState<string>(POLL_SOURCES[0].id)
 
   // Poll overlay: per-sub-division councillor votes, joined on AREA_LONG_CODE.
@@ -142,6 +171,8 @@ function Map() {
   const [ward, setWard] = useState('') // '' = no poll overlay
   const [candidate, setCandidate] = useState('') // '' = colour by winner
   const [fillOpacity, setFillOpacity] = useState(0.75) // overlay colour strength
+  const [pollState, setPollState] = useState<LoadStatus>('loading')
+  const [pollNonce, setPollNonce] = useState(0) // bump to retry the poll load
 
   // Correlation panel: the poll-analysis table for the current election plus the
   // chosen census dimension. The ward and candidate come from the choropleth
@@ -153,23 +184,31 @@ function Map() {
   const [regWeighted, setRegWeighted] = useState(false)
   const [regOpen, setRegOpen] = useState(true)
 
-  // Geometry + list of available overlays, loaded once.
+  // Geometry + list of available overlays, loaded once (or on retry).
   useEffect(() => {
+    setTractsState('loading')
     fetch(CENSUS_TRACTS_URL)
       .then((res) => res.json())
-      .then(setTracts)
-      .catch((err) => console.error('Failed to load census tracts:', err))
+      .then((fc: FeatureCollection) => {
+        setTracts(fc)
+        setTractsState('ok')
+      })
+      .catch((err) => {
+        console.error('Failed to load census tracts:', err)
+        setTractsState('error')
+      })
     fetch(`${DATA}/breakdowns/index.json`)
       .then((res) => res.json())
       .then(setIndex)
       .catch((err) => console.error('Failed to load overlay index:', err))
-  }, [])
+  }, [baseNonce])
 
   // Poll overlay: candidate index + sub-division geometry, per selected election.
   // The whole election dataset is loaded once; the ward picker then narrows it.
   useEffect(() => {
     const source =
       POLL_SOURCES.find((s) => s.id === pollSource) ?? POLL_SOURCES[0]
+    setPollState('loading')
     fetch(source.analysis)
       .then((res) => res.json())
       .then(setAnalysis)
@@ -189,29 +228,44 @@ function Map() {
       .catch((err) => console.error('Failed to load poll index:', err))
     fetch(source.subdivisions)
       .then((res) => res.json())
-      .then(setPollData)
-      .catch((err) => console.error('Failed to load poll data:', err))
-  }, [pollSource])
+      .then((fc: FeatureCollection) => {
+        setPollData(fc)
+        setPollState('ok')
+      })
+      .catch((err) => {
+        console.error('Failed to load poll data:', err)
+        setPollState('error')
+      })
+  }, [pollSource, pollNonce])
 
   // Load the selected dataset's values on demand.
   useEffect(() => {
-    if (!slug) return
+    if (!slug) {
+      setDataset(undefined)
+      setDatasetState('ok')
+      return
+    }
+    setDatasetState('loading')
     let cancelled = false
     fetch(`${DATA}/breakdowns/${slug}.json`)
       .then((res) => res.json())
       .then((ds: Dataset) => {
         if (cancelled) return
         setDataset(ds)
+        setDatasetState('ok')
         // Default to the first leaf-ish category for composition datasets.
         if (ds.mode === 'composition') {
           setCategoryId(ds.categories[0]?.id ?? '')
         }
       })
-      .catch((err) => console.error(`Failed to load ${slug}:`, err))
+      .catch((err) => {
+        console.error(`Failed to load ${slug}:`, err)
+        if (!cancelled) setDatasetState('error')
+      })
     return () => {
       cancelled = true
     }
-  }, [slug])
+  }, [slug, datasetNonce])
 
   // "Show N more" in a poll tooltip is a native <details>, but the tooltip
   // follows the mouse so it's awkward to click. The E key toggles its open state
@@ -331,9 +385,9 @@ function Map() {
     const ctuid = feature?.properties?.CTUID as string | undefined
     const color = (ctuid && painted?.colors[ctuid]) || undefined
     return {
-      color: '#555',
+      color: tokens.textSoft,
       weight: 0.5,
-      fillColor: color ?? '#f0f0f0',
+      fillColor: color ?? tokens.panelBgSoft,
       fillOpacity: color ? fillOpacity : 0.15,
     }
   }
@@ -342,9 +396,9 @@ function Map() {
     const code = feature?.properties?.AREA_LONG_CODE as string | undefined
     const color = (code && pollPainted?.colors[code]) || undefined
     return {
-      color: '#444',
+      color: tokens.textSoft,
       weight: 0.5,
-      fillColor: color ?? '#eaeaea',
+      fillColor: color ?? tokens.panelBgSoft,
       fillOpacity: color ? fillOpacity : 0.1,
     }
   }
@@ -352,7 +406,7 @@ function Map() {
   return (
     <div style={{ height: '100%', width: '100%', position: 'relative' }}>
       {analysis && (
-        <div style={corrPanelStyle}>
+        <div className="panel" style={corrPanelStyle}>
           <div
             style={{
               display: 'flex',
@@ -483,10 +537,10 @@ function Map() {
                         marginTop: 4,
                         color: '#fff',
                         background: reg.noise.belowNoise
-                          ? '#b58900'
+                          ? tokens.warning
                           : reg.noise.significant
-                            ? '#2e7d32'
-                            : '#b58900',
+                            ? tokens.success
+                            : tokens.warning,
                       }}
                     >
                       {reg.noise.belowNoise
@@ -507,7 +561,7 @@ function Map() {
         </div>
       )}
 
-      <div style={panelStyle}>
+      <div className="panel" style={panelStyle}>
         <label style={rowStyle}>
           Dataset:
           <select
@@ -544,9 +598,34 @@ function Map() {
         )}
 
         {dataset?.mode === 'decile' && (
-          <div style={{ fontSize: 12, color: '#555', maxWidth: 220 }}>
+          <div style={{ fontSize: 12, color: tokens.textSoft, maxWidth: 220 }}>
             {(dataset as DecileDataset).metric}, by decile (1 = lowest 10% of
             tracts).
+          </div>
+        )}
+
+        {slug && datasetState === 'loading' && (
+          <div style={{ fontSize: tokens.fsSm, color: tokens.textSoft }}>
+            Loading dataset…
+          </div>
+        )}
+        {slug && datasetState === 'error' && (
+          <div
+            style={{
+              fontSize: tokens.fsSm,
+              color: tokens.trend,
+              display: 'flex',
+              gap: 8,
+              alignItems: 'center',
+            }}
+          >
+            <span>Failed to load dataset.</span>
+            <button
+              className="btn"
+              onClick={() => setDatasetNonce((n) => n + 1)}
+            >
+              Retry
+            </button>
           </div>
         )}
 
@@ -613,6 +692,28 @@ function Map() {
           </div>
         )}
 
+        {pollState === 'loading' && (
+          <div style={{ fontSize: tokens.fsSm, color: tokens.textSoft }}>
+            Loading election data…
+          </div>
+        )}
+        {pollState === 'error' && (
+          <div
+            style={{
+              fontSize: tokens.fsSm,
+              color: tokens.trend,
+              display: 'flex',
+              gap: 8,
+              alignItems: 'center',
+            }}
+          >
+            <span>Failed to load election.</span>
+            <button className="btn" onClick={() => setPollNonce((n) => n + 1)}>
+              Retry
+            </button>
+          </div>
+        )}
+
         <label style={rowStyle}>
           Colour opacity:
           <input
@@ -674,6 +775,22 @@ function Map() {
           />
         )}
       </MapContainer>
+
+      {tractsState === 'loading' && (
+        <div className="map-state">
+          <div className="spinner" aria-hidden="true" />
+          Loading census tracts…
+        </div>
+      )}
+      {tractsState === 'error' && (
+        <div className="map-state">
+          <strong>Couldn't load the map data</strong>
+          <span>The census geometry failed to load.</span>
+          <button className="btn" onClick={() => setBaseNonce((n) => n + 1)}>
+            Retry
+          </button>
+        </div>
+      )}
     </div>
   )
 }
@@ -683,6 +800,7 @@ interface Painted {
   colors: Record<string, string> // CTUID -> fill colour
   values: Record<string, number> // CTUID -> percentage or decile
   legend: { color: string; label: string }[]
+  gradient?: { minLabel: string; maxLabel: string }
 }
 
 function paint(dataset: Dataset, categoryId: string): Painted {
@@ -699,7 +817,12 @@ function paint(dataset: Dataset, categoryId: string): Painted {
       color: rampColor(i / 9),
       label: `Decile ${i + 1}`,
     }))
-    return { colors, values, legend }
+    return {
+      colors,
+      values,
+      legend,
+      gradient: { minLabel: 'Decile 1', maxLabel: 'Decile 10' },
+    }
   }
 
   const ds = dataset as CompositionDataset
@@ -713,7 +836,15 @@ function paint(dataset: Dataset, categoryId: string): Painted {
     colors[geoUid] = rampColor(cls / (CLASSES - 1))
   }
   const legend = legendFromBreaks(breaks)
-  return { colors, values, legend }
+  return {
+    colors,
+    values,
+    legend,
+    gradient: {
+      minLabel: `0%`,
+      maxLabel: `≥ ${(breaks[breaks.length - 1] ?? 0).toFixed(1)}%`,
+    },
+  }
 }
 
 // Ranked poll results for a sub-division, as tooltip HTML. The winner is flagged
@@ -821,7 +952,12 @@ function paintPoll(
     for (const [code, share] of Object.entries(values)) {
       colors[code] = rampColor(share / 100)
     }
-    return { colors, values, legend: legendFromPercent() }
+    return {
+      colors,
+      values,
+      legend: legendFromPercent(),
+      gradient: { minLabel: '0%', maxLabel: '100%' },
+    }
   }
 
   // Winner mode: categorical colour per distinct winning candidate.
@@ -866,6 +1002,31 @@ function legendFromBreaks(breaks: number[]): Painted['legend'] {
 }
 
 function Legend({ painted }: { painted: Painted }) {
+  if (painted.gradient) {
+    return (
+      <div style={{ marginTop: 4, fontSize: 12 }}>
+        <div
+          style={{
+            height: 12,
+            borderRadius: 3,
+            border: `1px solid ${tokens.border}`,
+            background: `linear-gradient(to right, ${RAMP.join(', ')})`,
+          }}
+        />
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            color: tokens.textSoft,
+            marginTop: 3,
+          }}
+        >
+          <span>{painted.gradient.minLabel}</span>
+          <span>{painted.gradient.maxLabel}</span>
+        </div>
+      </div>
+    )
+  }
   return (
     <div style={{ marginTop: 4, fontSize: 12 }}>
       {painted.legend.map((item, i) => (
@@ -875,7 +1036,8 @@ function Legend({ painted }: { painted: Painted }) {
               width: 14,
               height: 14,
               background: item.color,
-              border: '1px solid #999',
+              border: `1px solid ${tokens.border}`,
+              borderRadius: 3,
               display: 'inline-block',
             }}
           />
@@ -904,8 +1066,8 @@ function CorrelationScatter({
       width={lay.w}
       height={lay.h}
       style={{
-        background: '#fafafa',
-        border: '1px solid #e2e2e2',
+        background: tokens.panelBgSoft,
+        border: `1px solid ${tokens.border}`,
         borderRadius: 4,
       }}
     >
@@ -916,14 +1078,14 @@ function CorrelationScatter({
             y1={t.y}
             x2={lay.w - lay.pad}
             y2={t.y}
-            stroke="#eee"
+            stroke={tokens.border}
           />
           <text
             x={lay.pad - 4}
             y={t.y + 3}
             fontSize={8}
             textAnchor="end"
-            fill="#999"
+            fill={tokens.textMut}
           >
             {t.label}
           </text>
@@ -936,7 +1098,7 @@ function CorrelationScatter({
           y={lay.h - lay.pad + 10}
           fontSize={8}
           textAnchor="middle"
-          fill="#999"
+          fill={tokens.textMut}
         >
           {t.label}
         </text>
@@ -946,14 +1108,14 @@ function CorrelationScatter({
         y1={lay.h - lay.pad}
         x2={lay.w - lay.pad}
         y2={lay.h - lay.pad}
-        stroke="#bbb"
+        stroke={tokens.borderStrong}
       />
       <line
         x1={lay.pad}
         y1={lay.pad}
         x2={lay.pad}
         y2={lay.h - lay.pad}
-        stroke="#bbb"
+        stroke={tokens.borderStrong}
       />
       {lay.pts.map((p, i) => (
         <circle
@@ -961,7 +1123,7 @@ function CorrelationScatter({
           cx={p.cx}
           cy={p.cy}
           r={2}
-          fill="#2b6cb0"
+          fill={tokens.brand}
           fillOpacity={0.5}
         />
       ))}
@@ -969,7 +1131,7 @@ function CorrelationScatter({
         <polyline
           points={lay.curve.map((p) => `${p.x},${p.y}`).join(' ')}
           fill="none"
-          stroke="#e53e3e"
+          stroke={tokens.trend}
           strokeWidth={1.5}
         />
       ) : (
@@ -978,7 +1140,7 @@ function CorrelationScatter({
           y1={lay.line.y1}
           x2={lay.line.x2}
           y2={lay.line.y2}
-          stroke="#e53e3e"
+          stroke={tokens.trend}
           strokeWidth={1.5}
         />
       )}
@@ -987,7 +1149,7 @@ function CorrelationScatter({
         y={lay.h - 1}
         fontSize={9}
         textAnchor="middle"
-        fill="#555"
+        fill={tokens.textSoft}
       >
         {xLabel}
       </text>
@@ -996,7 +1158,7 @@ function CorrelationScatter({
         y={lay.h / 2}
         fontSize={9}
         textAnchor="middle"
-        fill="#555"
+        fill={tokens.textSoft}
         transform={`rotate(-90 9 ${lay.h / 2})`}
       >
         {yLabel}
@@ -1014,9 +1176,10 @@ const panelStyle: React.CSSProperties = {
   flexDirection: 'column',
   gap: 8,
   padding: '10px 12px',
-  borderRadius: 6,
-  background: '#fff',
-  boxShadow: '0 1px 4px rgba(0, 0, 0, 0.3)',
+  borderRadius: tokens.radiusSm,
+  background: tokens.panelBg,
+  border: `1px solid ${tokens.border}`,
+  boxShadow: tokens.shadow,
   font: "14px system-ui, 'Segoe UI', Roboto, sans-serif",
   maxWidth: 260,
 }
@@ -1040,9 +1203,10 @@ const corrPanelStyle: React.CSSProperties = {
   flexDirection: 'column',
   gap: 8,
   padding: '10px 12px',
-  borderRadius: 6,
-  background: '#fff',
-  boxShadow: '0 1px 4px rgba(0, 0, 0, 0.3)',
+  borderRadius: tokens.radiusSm,
+  background: tokens.panelBg,
+  border: `1px solid ${tokens.border}`,
+  boxShadow: tokens.shadow,
   font: "14px system-ui, 'Segoe UI', Roboto, sans-serif",
   width: 260,
 }
@@ -1058,7 +1222,7 @@ const toggleStyle: React.CSSProperties = {
 
 const hintStyle: React.CSSProperties = {
   fontSize: 12,
-  color: '#666',
+  color: tokens.textSoft,
   fontStyle: 'italic',
 }
 
@@ -1067,15 +1231,16 @@ const kbdStyle: React.CSSProperties = {
   fontStyle: 'normal',
   padding: '1px 4px',
   borderRadius: 3,
-  border: '1px solid #ccc',
-  background: '#f4f4f4',
+  border: `1px solid ${tokens.borderStrong}`,
+  background: tokens.panelBgSoft,
+  color: tokens.textSoft,
 }
 
 const warnStyle: React.CSSProperties = {
   fontSize: 12,
-  color: '#8a5a00',
-  background: '#fff7e6',
-  border: '1px solid #ffe3a3',
+  color: tokens.brand600,
+  background: tokens.panelBgSoft,
+  border: `1px solid ${tokens.border}`,
   borderRadius: 4,
   padding: '4px 6px',
 }
