@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { MapContainer, TileLayer, GeoJSON } from 'react-leaflet'
+import { MapContainer, TileLayer, GeoJSON, useMap } from 'react-leaflet'
 import type { FeatureCollection, Feature } from 'geojson'
 import 'leaflet/dist/leaflet.css'
+import 'maplibre-gl/dist/maplibre-gl.css'
+import { maplibreGL } from '@maplibre/maplibre-gl-leaflet'
 
 // Fix for default marker icons not loading under bundlers like Vite.
 // Leaflet's default icon paths assume a static asset layout that Vite doesn't
@@ -145,7 +147,19 @@ interface PollAnalysis {
 
 type LoadStatus = 'loading' | 'ok' | 'error'
 
-function Map() {
+function MaplibreBasemap({ style }: { style: string }) {
+  const map = useMap()
+  useEffect(() => {
+    const layer = maplibreGL({ style, interactive: false })
+    layer.addTo(map)
+    return () => {
+      map.removeLayer(layer)
+    }
+  }, [map, style])
+  return null
+}
+
+function Map({ theme }: { theme: 'light' | 'dark' }) {
   // Default view: centroid of the Beaches-East York ward.
   const center: [number, number] = [43.6713, -79.3019]
 
@@ -406,7 +420,7 @@ function Map() {
   return (
     <div style={{ height: '100%', width: '100%', position: 'relative' }}>
       {analysis && (
-        <div className="panel" style={corrPanelStyle}>
+        <div className="panel panel--corr" style={corrPanelStyle}>
           <div
             style={{
               display: 'flex',
@@ -561,7 +575,7 @@ function Map() {
         </div>
       )}
 
-      <div className="panel" style={panelStyle}>
+      <div className="panel panel--controls" style={panelStyle}>
         <label style={rowStyle}>
           Dataset:
           <select
@@ -737,10 +751,14 @@ function Map() {
         scrollWheelZoom
         style={{ height: '100%', width: '100%' }}
       >
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        />
+        {theme === 'dark' ? (
+          <MaplibreBasemap style="https://tiles.openfreemap.org/styles/dark" />
+        ) : (
+          <TileLayer
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          />
+        )}
         {tracts && (
           <GeoJSON
             key={`${slug}:${categoryId}:${fillOpacity}`}
@@ -1032,6 +1050,7 @@ function Legend({ painted }: { painted: Painted }) {
       {painted.legend.map((item, i) => (
         <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <span
+            className="swatch"
             style={{
               width: 14,
               height: 14,

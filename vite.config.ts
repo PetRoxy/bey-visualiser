@@ -9,4 +9,7 @@ export default defineConfig({
   // import.meta.env.BASE_URL (see src/components/Map.tsx).
   base: '/bey-visualiser/',
   plugins: [react()],
+  optimizeDeps: {
+    exclude: ['maplibre-gl', '@maplibre/maplibre-gl-leaflet'],
+  },
 })

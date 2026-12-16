@@ -59,6 +59,10 @@ Data is loaded with runtime `fetch()` from `public/data/`.
   widths (media query or container query).
 - Make the scatter panel and legend collapse on small screens.
 
+**Done.** `.panel--controls` / `.panel--corr` classes in `Map.tsx` with an
+`@media (max-width: 640px)` block in `index.css` that stacks/repositions the two
+panels on narrow widths.
+
 ### 3.3 Dark mode
 - Add a light/dark toggle that swaps the token values (Tier 1 vars) via a
   `data-theme` attribute on `<html>` or a class.
@@ -66,6 +70,13 @@ Data is loaded with runtime `fetch()` from `public/data/`.
 - Pick dark-friendly basemap variant (e.g. CARTO dark matter) and swap
   `CorrelationScatter` background / point / line colors per theme.
 - Persist choice to `localStorage`.
+
+**Done.** Toggle in `App.tsx` (`useTheme`, `localStorage` key `bey-theme`,
+`prefers-color-scheme` default) sets `data-theme` on `<html>`; dark token block
+in `index.css`. Basemap: light mode keeps the OSM raster `TileLayer`; dark mode
+renders an OpenFreeMap dark vector style via MapLibre GL (`MaplibreBasemap` in
+`Map.tsx`, `maplibre-gl` + `@maplibre/maplibre-gl-leaflet`). CARTO was rejected
+by the user; OpenFreeMap dark is keyless and OSM-derived.
 
 ### 3.4 Micro-interactions
 - Add `transition` on hover for buttons, selects, legend swatches.
